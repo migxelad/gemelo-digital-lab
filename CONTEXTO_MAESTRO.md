@@ -199,6 +199,10 @@ Las E/S digitales de proceso visibles respetan la Regla del Byte 10. Las marcas 
   * `FB_Buffer_Manager` (Ladder / KOP): Máquina de estados (GRAFCET) para retención y suelta unitaria de piezas.
   * `FB_Quality_Engine` / `FC_Analog_Scaling` (SCL): Tratamiento analógico con `NORM_X`/`SCALE_X`, evaluación matricial de tolerancias y asignación de receta.
   * `DB_Tracking_FIFO`: Registro dinámico para correlacionar el envase medido con la botella que entra a la báscula.
+* **Contadores de producción de la Estación de altura (validados el 2026-12-12 en S7-PLCSIM + `Watch Table`; pendientes de prueba dinámica en Machine Simulator v5):**
+  * `DB_Production [DB1]`: cuatro variables `DInt` bajo `Static`, fuera de `"typeRecipe"` / `CurrentRecipe` (`Start value = 0`, `Setpoint` desmarcado): `Count_small`, `Count_medium`, `Count_large` y `Total_Inspected`. Se separan del UDT para distinguir los parámetros de la pieza actual de las métricas globales de producción.
+  * `Main [OB1]`, segmento de contaje bajo la llamada a `FC_HeightClassification`: flanco positivo `|P|` sobre `"IN_Sensor_Presencia"` (`%I10.3`) con marca booleana auxiliar exclusiva; tres comparadores `CMP ==` sobre `FormatID` (1 / 2 / 3); tres bloques `CTU` (`DInt`) que escriben en `DB_Production`; y un segmento inferior con bloque `ADD` (`DInt`, 3 entradas) hacia `Total_Inspected`.
+  * Validación realizada: incremento exacto de `+1` por flanco positivo en las tres combinaciones de sensores de altura y rearme correcto al bajar `%I10.3` a `FALSE`. No hay todavía reset (`R`) ni prueba dinámica con cajas en movimiento.
 
 ---
 
@@ -236,14 +240,15 @@ Las E/S digitales de proceso visibles respetan la Regla del Byte 10. Las marcas 
 
 ## 13. Dudas y Tareas Pendientes
 
-El plan desglosado y el punto de continuación de la próxima sesión están en [TAREAS_PENDIENTES.md](TAREAS_PENDIENTES.md). Orden recomendado:
+El plan desglosado y el punto de continuación de la próxima sesión están en [TAREAS_PENDIENTES.md](docs/internal/TAREAS_PENDIENTES.md). Orden recomendado:
 
-1. Cerrar la estación de altura con contadores de producción S/M/L y total, usando el tag actual `Lectura_Completada` (`%M10.1`) o una detección de flanco debidamente validada para evitar incrementos múltiples.
+1. Cerrar la estación de altura: los contadores S/M/L y el total están implementados y validados en aislado (PLCSIM + `Watch Table`, 2026-12-12) con flanco positivo de `IN_Sensor_Presencia`; falta validarlos en bucle cerrado dinámico con Machine Simulator v5 y decidir el reset opcional.
 2. Revisar en TIA Portal `DB_Production`, `Main [OB1]` y FC1; completar el mapa de actuadores de llenado y vincular su secuencia al `CurrentRecipe.FillTime`.
 3. Diseñar la estación de báscula y descarte solo después de confirmar en TIA Portal y Machine Simulator el tipo/unidad de peso, la tara, el peso nominal objetivo y las direcciones E/S. Las direcciones sugeridas en el borrador de Gemini no están confirmadas por la captura actual de tags.
 4. Más adelante, decidir la cinemática de packaging y coordinar pruebas en un S7-1500 físico.
+5. **Requisito de la Estación 2 (dosificación):** el eje Z del pórtico XY debe descender a una cota distinta según el formato (`S`, `M`, `L`). Hay que comprobar si el eje Z es analógico (`NozzleTargetZ` en `typeRecipe`) o digital, y garantizar la sincronía de `CurrentRecipe`: evitar que la receta de una caja nueva se sobrescriba mientras otra sigue en proceso (retención con `Blade Stop` o `DB_Tracking_FIFO`).
 
-**Estado de evidencia:** la clasificación de altura y la conexión HIL están validadas; los CTU, la secuencia de llenado y la evaluación de báscula aún no constan como implementados y probados.
+**Estado de evidencia:** la clasificación de altura y la conexión HIL están validadas; los CTU y `Total_Inspected` están implementados y validados en aislado (PLCSIM + `Watch Table`, 2026-12-12), pero no en bucle cerrado con Machine Simulator v5; la secuencia de llenado y la evaluación de báscula aún no constan como implementadas y probadas.
 
 ## 14. Riesgos Técnicos y Pruebas Necesarias
 * **Determinismo de red:** Comprobación de que la latencia acumulada entre Machine Simulator, NetToPLCsim y el ESP32 no exceda los 50 ms.
@@ -258,6 +263,7 @@ El plan desglosado y el punto de continuación de la próxima sesión están en 
 * *Octubre 2026 (Semana 3):* Rediseño hacia la célula flexible de embotellado con lazo PID y redacción de propuesta para TFG en la UPC EEBE.
 * *Octubre 2026 (Semana 4):* Escena 3D ensamblada en Machine Simulator, verificación del enlace S7 Ethernet hacia PLCSIM V21 y preparación de bloques en SCL[cite: 7].
 * *Noviembre 2026 (3):* Clasificación de altura S/M/L validada al vuelo con trigger cenital y `FC_HeightClassification`; queda pendiente armonizar el mapa global de Buffer/Blade Stop.
+* *Diciembre 2026 (12):* Contadores `CTU` por formato (S/M/L) y totalizador `Total_Inspected` implementados en `Main [OB1]` / `DB_Production [DB1]` y validados en S7-PLCSIM con `Watch Table`; backup `.zap21` archivado localmente. Pendiente la prueba dinámica en Machine Simulator v5 y el requisito de cota Z variable del pórtico para la Estación 2.
 
 ---
 

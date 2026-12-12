@@ -1,4 +1,4 @@
-Última actualización: 2026-11-03
+Última actualización: 2026-12-12
 
 # HITOS.md — Registro Cronológico del Proyecto
 
@@ -69,3 +69,24 @@ Este archivo registra el avance técnico del proyecto de forma estrictamente inc
 - **Decisiones tomadas y por qué:** Se marcan como realizadas las tareas ya reflejadas en commits. Las direcciones de peso, báscula y actuadores propuestas por Gemini se dejan sin confirmar porque no aparecen en la captura PLC actual. La siguiente sesión empezará verificando DB/OB1 y cerrando contadores por formato sin doble conteo.
 - **Pendiente / siguiente paso:** Implementar y probar CTU S/M/L y total; después confirmar actuadores y secuencia de dosificación, y diseñar la báscula con tipos, unidades y direcciones verificados.
 - **Archivos tocados:** `TAREAS_PENDIENTES.md`, `CONTEXTO_MAESTRO.md`, `README.md`, `HITOS.md`.
+
+---
+
+## 2026-12-12 — Contadores de producción (CTU) y totalizador en Estación de Altura
+
+- **Qué funciona ahora:**
+  - Conteo unitario por formato (`Count_small`, `Count_medium`, `Count_large`) y totalizador acumulado (`Total_Inspected`) en `DB_Production [DB1]` (tipo `DInt`), validados en S7-PLCSIM mediante `Watch Table` con monitorización online.
+  - Verificación de las tres combinaciones de sensores de altura (`%I10.3 + %I10.4` -> `FormatID = 1`; `+ %I10.5` -> `FormatID = 2`; `+ %I10.6` -> `FormatID = 3`) con incremento exacto de `+1` por flanco positivo y rearme correcto al bajar `%I10.3` a `FALSE`.
+- **Qué cambió en el mapa de E/S o en bloques:**
+  - **`DB_Production [DB1]`:** Añadidas bajo `Static` (fuera de `"typeRecipe"` / `CurrentRecipe`) las variables `Count_small`, `Count_medium`, `Count_large` y `Total_Inspected` (`DInt`, `Start value = 0`, `Setpoint` desmarcado).
+  - **`Main [OB1]`:** Segmento de contaje debajo de `FC_HeightClassification` con flanco positivo `|P|` sobre `"IN_Sensor_Presencia"` (`%I10.3`) y marca booleana auxiliar exclusiva, 3 comparadores `CMP ==` (`FormatID == 1 / 2 / 3`), 3 bloques `CTU` (`DInt`) hacia `DB_Production` y segmento inferior con bloque `ADD` (`DInt`, 3 entradas) hacia `Total_Inspected`.
+  - **Backup:** Proyecto archivado localmente en formato `.zap21` dentro de la carpeta compartida `Factory-VM`.
+- **Decisiones tomadas y por qué:**
+  - Mantener los contadores fuera del UDT `"typeRecipe"` para separar parámetros de la pieza actual de métricas globales de producción.
+  - Validar la lógica en aislado (`Watch Table` + PLCSIM) antes de conectar Machine Simulator v5.
+  - Registrado requisito de diseño para Estación 2: descenso del eje Z a distinta cota según formato (`S`, `M`, `L`) y control de concurrencia sobre `CurrentRecipe`.
+- **Pendiente / siguiente paso:**
+  - Validar los 3 `CTU` y `Total_Inspected` en bucle cerrado dinámico con Machine Simulator v5.
+  - Revisar control del eje Z del pórtico XY en Machine Simulator y continuar con Estación 3 (báscula dinámica + Quality Engine).
+- **Archivos tocados:**
+  - `HITOS.md`, `TAREAS_PENDIENTES.md`, `CONTEXTO_MAESTRO.md` (y proyecto TIA Portal archivado localmente en `.zap21`).

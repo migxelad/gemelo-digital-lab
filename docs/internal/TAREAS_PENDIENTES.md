@@ -4,7 +4,7 @@ Etiquetas: [codex] constructor · [claude] inspector · [miguel] responsable · 
 
 **Proyecto:** `gemelo-digital-lab`  
 **Entorno:** TIA Portal V21 / S7-PLCSIM en VMware, NetToPLCsim TCP 102 y Machine Simulator Suite v5.  
-**Estado contrastado con el repositorio:** 2026-11-03.  
+**Estado contrastado con el repositorio:** 2026-12-12.  
 **Fuente de tags:** captura vigente de PLC tags descrita en [CONTEXTO_MAESTRO.md](../../CONTEXTO_MAESTRO.md). Los mapas anteriores y el XML exportado por Factory I/O están obsoletos.
 
 ## Estado ya alcanzado
@@ -22,22 +22,24 @@ Etiquetas: [codex] constructor · [claude] inspector · [miguel] responsable · 
 ### 1. Verificar el estado real del proyecto TIA
 
 - [ ] [miguel+claude] Abrir `DB_Production`, `Main [OB1]`, `FC_HeightClassification [FC1]` y `typeRecipe` en la versión actual de TIA Portal.
-- [ ] [miguel+claude] Confirmar si `Count_Small`, `Count_Medium`, `Count_Large` y `Total_Inspected` existen ya en el DB. Si faltan, declararlos como `DINT` y exportar el cambio SCL/UDT o documentación compatible.
+- [x] [miguel+claude] Confirmar si `Count_Small`, `Count_Medium`, `Count_Large` y `Total_Inspected` existen ya en el DB. Si faltan, declararlos como `DINT` y exportar el cambio SCL/UDT o documentación compatible. *(2026-12-12: declarados como `DInt` en `DB_Production [DB1]` bajo `Static`, fuera de `typeRecipe`; nombres en TIA: `Count_small`, `Count_medium`, `Count_large`, `Total_Inspected`.)*
 - [ ] [miguel+claude] Confirmar el uso previsto de `Lectura_Completada` (`%M10.1`) en el proyecto. No reasignar esta marca ni asumir que ya evita dobles conteos sin revisar OB1/FC1.
 
 ### 2. Implementar el conteo por formato
 
-- [ ] [codex→claude] Generar un único evento de conteo por caja, con detección de flanco positivo de `IN_Sensor_Presencia` (`%I10.3`) o una estrategia equivalente validada en la secuencia actual.
-- [ ] [codex→claude] Capturar el `FormatID` correspondiente a esa lectura y activar el contador ascendente del formato:
+- [x] [codex→claude] Generar un único evento de conteo por caja, con detección de flanco positivo de `IN_Sensor_Presencia` (`%I10.3`) o una estrategia equivalente validada en la secuencia actual.
+- [x] [codex→claude] Capturar el `FormatID` correspondiente a esa lectura y activar el contador ascendente del formato:
   - `FormatID = 1` → `CTU_Small` → `Count_Small`.
   - `FormatID = 2` → `CTU_Medium` → `Count_Medium`.
   - `FormatID = 3` → `CTU_Large` → `Count_Large`.
-- [ ] [codex→claude] Incrementar `Total_Inspected` una sola vez por caja clasificada. Definir el comportamiento de reset de contadores antes de implementarlo.
+- [x] [codex→claude] Incrementar `Total_Inspected` una sola vez por caja clasificada (bloque `ADD` de 3 entradas en `Main [OB1]`).
+- [ ] [miguel+claude] Definir e implementar el reset opcional (`R`) de los contadores y de `Total_Inspected`.
 - [ ] [codex→claude] Mantener la llamada de clasificación y el mapa de E/S vigentes en [CONTEXTO_MAESTRO.md](../../CONTEXTO_MAESTRO.md); no reintroducir tags del mapa antiguo.
 
 ### 3. Validar el conteo en la simulación
 
-- [ ] [claude] Observar S, M y L en la Watch Table y comprobar un incremento por caja.
+- [x] [claude] Observar S, M y L en la Watch Table y comprobar un incremento por caja. *(2026-12-12: validado en aislado con S7-PLCSIM + Watch Table, `+1` por flanco positivo de `%I10.3`; pendiente la prueba dinámica de abajo.)*
+- [ ] [claude] Validar los 3 `CTU` y `Total_Inspected` en bucle cerrado dinámico con Machine Simulator v5.
 - [ ] [claude] Dejar la presencia activa durante varios ciclos PLC para comprobar que no se cuentan duplicados.
 - [ ] [claude] Comprobar que el siguiente envase puede clasificarse y contarse sin limpiar la receta ni detener cintas.
 
@@ -48,6 +50,8 @@ Etiquetas: [codex] constructor · [claude] inspector · [miguel] responsable · 
 - [ ] [miguel+claude] Inspeccionar en Machine Simulator los actuadores reales del cabezal y el retenedor.
 - [ ] [codex→claude] Añadir a la tabla PLC solo los tags y direcciones de actuadores que se confirmen en la escena y en TIA; respetar E/S de proceso a partir de `%Q10.0`.
 - [ ] [codex→claude] Vincular la secuencia de llenado a `DB_Production.CurrentRecipe.FillTime` y validar el ciclo.
+- [ ] [miguel+claude] Comprobar si el eje Z del pórtico XY es analógico (`NozzleTargetZ` en `typeRecipe`) o digital, para adaptar la cota de descenso del llenado a los formatos `S`, `M` y `L`.
+- [ ] [codex→claude] Evitar la sobrescritura de `CurrentRecipe` mientras hay varias cajas en proceso (retención con `Blade Stop` o registro `DB_Tracking_FIFO`).
 
 ### Báscula dinámica y descarte
 
